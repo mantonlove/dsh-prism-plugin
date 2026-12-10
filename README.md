@@ -1,6 +1,6 @@
 # DSH Background — Custom Background Images & Glassmorphism
 
-**DSH Background** lets you upload your own photos or animated GIFs as the [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) Web GUI background, choose which of them join the carousel, reorder them by dragging, then tune glassmorphism, opacity, typography, colors, and motion. Version 3.0.2 is tested against DSH `0.2.2-rc.3`, retains compatibility with `0.2.2-rc.1+`, and ships prebuilt in `lib/`; the npm package name is `dsh-prism-plugin`, and installing the plugin does not require a build step.
+**DSH Background** lets you upload your own photos or animated GIFs as the [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) Web GUI background, choose which of them join the carousel, reorder them by dragging, then tune glassmorphism, opacity, typography, colors, and motion. Version 3.0.3 is tested against DSH `0.2.2-rc.3`, retains compatibility with `0.2.2-rc.1+`, and ships prebuilt in `lib/`; the npm package name is `dsh-prism-plugin`, and installing the plugin does not require a build step.
 
 ## Screenshots
 
@@ -80,6 +80,18 @@ dsh plugin --profile web remove dsh-prism-plugin
 > ```sh
 > dsh plugin --profile web remove @deepseek-ai/dsh-client-ui-prism
 > ```
+
+## What’s new in v3.0.3
+
+Three things changed: the sidebar header stays put while you scroll, the collapse toggle shares the logo's line, and scrolling itself got cheaper.
+
+- **The sidebar header holds still.** The panel list (Plugins / Plugin market / Automation / Context insight / Free search / More) and the workspace toolbar no longer scroll out of view. rc.3 routes both of them and the session list through a single scrollport and then switches the session list's own vertical scroll back off (`overflow-y: hidden`), so one wheel gesture dragged the header away — and the sessions below the fold could not be reached at all. The scroll now belongs to the session list. Replaying rc.3's own stylesheet in Chromium: a wheel burst moved the panel list from y=18 to y=−202 and the workspace toolbar from y=230 to y=10; after the change both hold their position while the list scrolls through all 120 sessions.
+- **The collapse toggle moved up next to the logo.** The column used to open with a 52px strip that held nothing but the sidebar toggle, then a logo row underneath — two lines and about 34px of empty height. The strip now rides the logo row's own 60px band and the button sits at that row's trailing edge, vertically centred with the brand, so the column starts one line higher and the freed height goes to the session list.
+- **New conversations no longer show an empty card.** With no session open (new project / new conversation) the host renders a blank header flagged `headerBlank`; the plugin used to wrap it in the glass card, which read as a dead rounded bar. The card now applies only to headers with content, so the blank state keeps the host's flat strip.
+- **Glass blur no longer sits on scrolling content.** The frosted-overlay rule reached the sidebar's session rows and every card in the conversation, so each frame re-blurred the wallpaper under a few hundred elements. Blur now covers only surfaces that float above sharp content and appear briefly — context menus, popovers, and the settings dialog — while panels, headers, bubbles, and cards keep the same translucent fill. In a 300-row scroll test at 2× DPR, average frame time went from 21.3 ms (46.9 fps, p95 33.4 ms) to 16.7 ms (60 fps, p95 16.7 ms).
+- **The aurora animates on the compositor.** It used to animate `background-position` across a full-screen gradient, repainting the viewport every frame; it now moves with `transform` and `opacity`.
+
+The glass look is unchanged: the wallpaper layer is already pre-blurred by your blur setting, so a translucent fill over it reads the same. Only the redundant second blur is gone.
 
 ## What’s new in v3
 

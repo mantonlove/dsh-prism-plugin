@@ -18,6 +18,11 @@
   overflow: hidden;
 }
 
+/* The drift animates transform, not background-position: a paint-only
+   animation over a 1.4x viewport repaints three large radial gradients on
+   every frame, which also forces every backdrop-filter above it to re-blur.
+   Transform + opacity are compositor properties, so the ambient layer costs
+   one composite per frame and never triggers a repaint. */
 [data-prism-aurora] {
   position: absolute;
   inset: -22%;
@@ -25,7 +30,8 @@
     radial-gradient(38% 32% at 22% 18%, hsl(var(--prism-bg-h, 215) var(--prism-bg-s, 80%) var(--prism-bg-l, 60%) / calc(0.2 * var(--prism-motion, 0.5))), transparent 62%),
     radial-gradient(34% 30% at 78% 26%, hsl(calc(var(--prism-bg-h, 215) + 60) var(--prism-bg-s, 80%) var(--prism-bg-l, 60%) / calc(0.16 * var(--prism-motion, 0.5))), transparent 62%),
     radial-gradient(42% 36% at 52% 92%, hsl(calc(var(--prism-bg-h, 215) + 120) var(--prism-bg-s, 80%) var(--prism-bg-l, 60%) / calc(0.14 * var(--prism-motion, 0.5))), transparent 64%);
-  background-size: 200% 200%;
+  transform: translate3d(0, 0, 0);
+  will-change: transform, opacity;
   animation:
     prism-aurora-drift 46s var(--ds-ease-in-out, ease-in-out) infinite alternate,
     prism-aurora-breathe 9s var(--ds-ease-in-out, ease-in-out) infinite alternate;
@@ -35,8 +41,8 @@
 }
 
 @keyframes prism-aurora-drift {
-  0%   { background-position: 0% 0%, 100% 100%, 50% 50%; }
-  100% { background-position: 100% 100%, 0% 0%, 50% 100%; }
+  from { transform: translate3d(-2.5%, -2%, 0) scale(1.04); }
+  to   { transform: translate3d(2.5%, 2%, 0) scale(1.12); }
 }
 
 @keyframes prism-aurora-breathe {
@@ -128,15 +134,20 @@
 /* ---------- Floating glass surfaces. Every pane: frosted backdrop blur with
    saturation richness, a 1px top bevel highlight, and soft depth. ---------- */
 
-[data-dsh-prism] [class*='sidebarCol'],
-[data-dsh-prism] header,
-[data-dsh-prism] [data-composer-card],
-[data-dsh-prism] [class*='bubble'],
+/* Backdrop blur is reserved for surfaces that float *over sharp content* and
+   are short-lived: menus and popovers. It is deliberately NOT applied to the
+   sidebar column, the header, chat bubbles, cards, panels or dropdowns.
+   Reason (measured): a backdrop-filter re-samples and re-blurs everything
+   behind it whenever that backdrop changes, and the sidebar's own session
+   list lives inside `[class*='panelList']` / `[class*='panelRow']` — both of
+   which `[class*='panel']` used to match. That put a blur on every row of a
+   scrolling list over a continuously animating aurora, so one scroll frame
+   cost dozens of re-blurs. These surfaces already sit on the wallpaper, which
+   the layer itself blurs, and on a soft gradient — the translucent fill above
+   a pre-blurred backdrop is visually the same glass at a fraction of the
+   cost. Keep this list narrow; anything that scrolls must stay out of it. */
 [data-dsh-prism] [role='menu'],
-[data-dsh-prism] [class*='card'],
-[data-dsh-prism] [class*='panel'],
-[data-dsh-prism] [class*='popover'],
-[data-dsh-prism] [class*='dropdown'] {
+[data-dsh-prism] [class*='popover'] {
   backdrop-filter: blur(var(--prism-blur, 18px)) saturate(var(--prism-saturate, 130%));
   -webkit-backdrop-filter: blur(var(--prism-blur, 18px)) saturate(var(--prism-saturate, 130%));
 }
@@ -144,8 +155,8 @@
 /* The settings dialog turns glass material-only (its layout stays stock). */
 [data-dsh-prism] body [role='dialog'] {
   background: rgb(255 255 255 / calc(0.45 + 0.55 * var(--prism-zone-overlay, 1)));
-  backdrop-filter: blur(50px) saturate(var(--prism-saturate, 130%));
-  -webkit-backdrop-filter: blur(50px) saturate(var(--prism-saturate, 130%));
+  backdrop-filter: blur(28px) saturate(var(--prism-saturate, 130%));
+  -webkit-backdrop-filter: blur(28px) saturate(var(--prism-saturate, 130%));
 }
 
 [data-dsh-prism] body[data-ds-dark-theme] [role='dialog'] {
@@ -234,8 +245,118 @@
   box-shadow: none;
 }
 
-/* Header: a detached glass card whose bottom edge opens into the chat. */
-[data-dsh-prism] header {
+/* Pinned sidebar header. The stock column routes the panel list (插件 / 插件市场 /
+   自动化任务 / …) and the session list through a single scrollport, so scrolling
+   the sessions drags the whole header off the top. Give that scrollport a
+   definite last track and hand the scrolling to the session list itself
+   (`[data-sidebar-list-area]`, a stable host hook), so the panel list and the
+   workspace toolbar stay put. The collapsed rail keeps the host geometry: it
+   swaps to `overflow: visible` and must not gain a second scroller.
+
+   `:has([data-sidebar-list-area])` gates the whole block on the rc.3+ column
+   layout: 0.2.2-rc.1 ships a different sidebar whose scroll container has none
+   of these class names, and half of this patch landing there would clip the
+   session list with no scroller to replace it. */
+[data-dsh-prism] [class*='sidebarCol']:has([data-sidebar-list-area]) [class*='scrollArea'] {
+  grid-template-rows: 8px max-content 2px minmax(0, 1fr);
+  overflow: hidden;
+}
+
+[data-dsh-prism] [class*='sidebarCol']:has([data-sidebar-list-area]) [class*='regionArea'] {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* The slot renderer wraps every entry in a layout-neutral <div data-slot>; it
+   has to pass the height budget through, or the workspace root below it keeps
+   its content height and is clipped by the region instead of scrolling. */
+[data-dsh-prism] [class*='sidebarCol']:has([data-sidebar-list-area]) [class*='regionArea'] > [data-slot] {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* rc.3 caps the root at `max-height: 100cqh` (the scroll region's height) and
+   leaves it `flex: none`, so it stays as tall as the whole column and the last
+   sessions fall outside the region. Cap it to the space it actually gets. */
+[data-dsh-prism] [class*='sidebarCol']:has([data-sidebar-list-area]) [class*='regionArea'] > [data-slot] > [class*='root']:not([class*='rail']) {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 100%;
+}
+
+/* rc.3 hands the list area `overflow: hidden auto` and then switches the
+   vertical axis back off (`overflow-y: hidden`), which is why the session list
+   had no scroller of its own and dragged the whole column instead. */
+[data-dsh-prism] [class*='sidebarCol']:has([data-sidebar-list-area]) [data-sidebar-list-area]:is([data-sidebar-list-area]) {
+  display: block;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* macOS title row: the host gives the collapse toggle a 52px strip of its own
+   above the logo row, so the column opens with a lone icon and ~50px of height
+   that holds nothing else. Let the logo row ride up over that strip — the
+   negative bottom margin keeps both boxes on the same 60px band — so the toggle
+   shares the brand's line at the row's trailing edge and the column gets the
+   height back.
+
+   The gate watches data-sidebar-collapsed on the app frame — that is where the
+   shell records the collapsed state, two levels above the column. While it is
+   set, the host's own header (52px strip, icon re-centred, logo row tucked by
+   -12px) has to win untouched, otherwise this restack keeps deforming the
+   header while the column itself is still sliding. */
+/* Collapsed on macOS: the shell re-parents the sidebar's leading buttons into an
+   absolutely positioned seat at the window corner. Fullscreen puts that seat
+   12px from the edge, which reads as glued to the corner; inset it to the 16px
+   grid the panels already use. */
+[data-dsh-prism][data-platform='darwin'][data-fullscreen] [class*='leadingSeat'] {
+  left: 16px;
+  top: 12px;
+}
+
+[data-dsh-prism] [class*='_frame']:not([data-sidebar-collapsed]) [class*='sidebarCol']:has([data-sidebar-list-area]) [class*='topStrip'] {
+  position: relative;
+  z-index: 2;
+  height: 60px;
+  margin: -6px calc(-1 * var(--dsh-sidebar-inline-padding, 8px)) -60px;
+  padding: 0 var(--dsh-sidebar-inline-padding, 8px);
+  align-items: center;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+
+[data-dsh-prism] [class*='_frame']:not([data-sidebar-collapsed]) [class*='sidebarCol']:has([data-sidebar-list-area]) [class*='topStrip'] > * {
+  pointer-events: auto;
+}
+
+/* The strip no longer occupies its own line, so the logo row's -12px tuck
+   (which pulled it under that line) has to go; the 40px trailing padding keeps
+   the brand clear of the button now sitting on its line. */
+[data-dsh-prism] [class*='_frame']:not([data-sidebar-collapsed]) [class*='sidebarCol']:has([data-sidebar-list-area]) [class*='logoRow'] {
+  margin-top: 0;
+  padding-right: 40px;
+}
+
+[data-dsh-prism] [data-sidebar-collapsed] [class*='scrollArea'] {
+  grid-template-rows: 8px max-content 2px max-content;
+  overflow: visible;
+}
+
+[data-dsh-prism] [data-sidebar-collapsed] [data-sidebar-list-area] {
+  display: flex;
+  overflow: visible;
+}
+
+/* Header: a detached glass card whose bottom edge opens into the chat. Blank
+   headers (new conversation / new project, host marks them `*_headerBlank`)
+   keep the host's flat strip — otherwise the empty card reads as a dead bar. */
+[data-dsh-prism] header:not([class*='_headerBlank']) {
   margin: 12px 16px 0;
   padding: 10px 16px 8px;
   border: 1px solid rgb(19 45 83 / 0.26);
@@ -251,7 +372,17 @@
   display: none;
 }
 
-[data-dsh-prism] body[data-ds-dark-theme] header {
+/* New conversation / new project: no card, no dead bar — the host's own
+   padding stays so the corner action keeps its distance from the edge. */
+[data-dsh-prism] header[class*='_headerBlank'] {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+[data-dsh-prism] body[data-ds-dark-theme] header:not([class*='_headerBlank']) {
   border-color: rgb(148 180 220 / 0.32);
   border-bottom-color: transparent;
   box-shadow:
@@ -473,8 +604,10 @@
     linear-gradient(115deg, rgb(255 255 255 / 0.05), transparent 45%, rgb(0 0 0 / 0.04) 90%);
 }
 
+/* Velvet material: felted inner shadow. The bulk panes intentionally carry no
+   backdrop-filter here either — see the note above the glass-surface list. */
 [data-dsh-prism][data-prism-material='velvet'] [class*='sidebarCol'],
-[data-dsh-prism][data-prism-material='velvet'] header,
+[data-dsh-prism][data-prism-material='velvet'] header:not([class*='_headerBlank']),
 [data-dsh-prism][data-prism-material='velvet'] [data-composer-card],
 [data-dsh-prism][data-prism-material='velvet'] [class*='bubble'],
 [data-dsh-prism][data-prism-material='velvet'] [data-conversation-composer-overlay] {
@@ -482,8 +615,6 @@
     inset 0 1px 3px rgb(0 0 0 / 0.10),
     inset 0 -1px 2px rgb(255 255 255 / 0.05),
     0 10px 30px rgb(2 6 14 / 0.35);
-  backdrop-filter: blur(calc(var(--prism-blur, 18px) + 4px)) saturate(var(--prism-saturate, 130%));
-  -webkit-backdrop-filter: blur(calc(var(--prism-blur, 18px) + 4px)) saturate(var(--prism-saturate, 130%));
 }
 
 @media (prefers-reduced-motion: reduce) {
