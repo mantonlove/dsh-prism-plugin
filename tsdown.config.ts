@@ -66,7 +66,7 @@ const cssPlugin = {
 
 const host: UserConfig = {
   name: PLUGIN_ID,
-  entry: ['src/index.ts', 'src/invariant.ts'],
+  entry: ['src/index.ts'],
   outDir: 'lib',
   format: 'esm',
   platform: 'node',

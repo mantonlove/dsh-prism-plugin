@@ -1,6 +1,6 @@
 # DSH Background — 自定义背景图与毛玻璃主题
 
-**DSH Background** 可以把你自己的照片或 GIF 动图上传为 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) Web GUI 的背景，自己挑哪几张参与轮播、拖动调整顺序，并自由调整毛玻璃、透明度、字体、颜色与动效。v3.0.3 已在 DSH `0.2.2-rc.3` 上完成适配验证，同时保留对 `0.2.2-rc.1+` 的兼容性；npm 包名为 `dsh-prism-plugin`；仓库自带 `lib/` 预构建产物，安装插件无需执行构建。
+**DSH Background** 可以把你自己的照片或 GIF 动图上传为 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) Web GUI 的背景，自己挑哪几张参与轮播、拖动调整顺序，并自由调整毛玻璃、透明度、字体、颜色与动效。v4.0.0 面向 DSH `0.3.0-rc.2` 及后续 `0.3.x` 版本（React 19 客户端运行时）；npm 包名为 `dsh-prism-plugin`；仓库自带 `lib/` 预构建产物，安装插件无需执行构建。
 
 ## 效果展示
 
@@ -41,7 +41,7 @@
 
 ## 安装
 
-需要 DeepSeek Harness `0.2.2-rc.1` 或更高的 `0.2.x` 版本。
+需要 DeepSeek Harness `0.3.0-rc.2` 或更高的 `0.3.x` 版本（React 19 客户端运行时）。v4.0.0 不会在 `0.2.x` 宿主上加载，旧宿主请留在 3.0.3。
 
 ### 桌面 App
 
@@ -80,6 +80,12 @@ dsh plugin --profile web remove dsh-prism-plugin
 > ```sh
 > dsh plugin --profile web remove @deepseek-ai/dsh-client-ui-prism
 > ```
+
+## v4.0.0 新特性
+
+- **适配 DSH 0.3.0-rc.2**：宿主将客户端运行时升到 React 19.3，并收紧了 bundle 兼容校验（`engines.dsh` 与带预发布版本的 `@deepseek-ai/dsh-*` peer）。3.0.3 仍声明 `0.2.x` 的 peer，导致 DSH 0.3 直接跳过该 bundle，插件从「已安装」和市场列表里消失。4.0.0 改为声明 `engines.dsh: ^0.3.0-rc.2`，DSH peer 与开发依赖升到 `0.3.0-rc.2`，`react` / `react-dom` 瞄准 `^19.3.1`。
+- **移除已退役的 invariant 伴生入口**：DSH 自 0.2.0-rc.2 起不再加载 `@deepseek-ai/dsh-invariants` 与 `<pkg>/invariant`；空伴生文件及其导出已删除，0.3 宿主可干净安装。
+- **重新构建 bundle**：`lib/client.js` 已针对 0.3.0-rc.2 客户端包重新构建。已有主题、壁纸与 `dsh.ui-prism.settings.v1` 存储键保持不变。
 
 ## v3.0.3 新特性
 

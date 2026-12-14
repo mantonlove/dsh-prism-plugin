@@ -1,6 +1,6 @@
 # DSH Background — Custom Background Images & Glassmorphism
 
-**DSH Background** lets you upload your own photos or animated GIFs as the [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) Web GUI background, choose which of them join the carousel, reorder them by dragging, then tune glassmorphism, opacity, typography, colors, and motion. Version 3.0.3 is tested against DSH `0.2.2-rc.3`, retains compatibility with `0.2.2-rc.1+`, and ships prebuilt in `lib/`; the npm package name is `dsh-prism-plugin`, and installing the plugin does not require a build step.
+**DSH Background** lets you upload your own photos or animated GIFs as the [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) Web GUI background, choose which of them join the carousel, reorder them by dragging, then tune glassmorphism, opacity, typography, colors, and motion. Version 4.0.0 targets DSH `0.3.0-rc.2` and later `0.3.x` releases on the React 19 client runtime, and ships prebuilt in `lib/`; the npm package name is `dsh-prism-plugin`, and installing the plugin does not require a build step.
 
 ## Screenshots
 
@@ -41,7 +41,7 @@
 
 ## Install
 
-Requires DeepSeek Harness `0.2.2-rc.1` or later in the `0.2.x` series.
+Requires DeepSeek Harness `0.3.0-rc.2` or later in the `0.3.x` series (React 19 client runtime). Version 4.0.0 does not load on `0.2.x` hosts; stay on 3.0.3 there.
 
 ### Desktop app
 
@@ -80,6 +80,12 @@ dsh plugin --profile web remove dsh-prism-plugin
 > ```sh
 > dsh plugin --profile web remove @deepseek-ai/dsh-client-ui-prism
 > ```
+
+## What’s new in v4.0.0
+
+- **DSH 0.3.0-rc.2 compatibility:** the host changed its client runtime to React 19.3 and tightened bundle compatibility checks (`engines.dsh`, `@deepseek-ai/dsh-*` peers with prereleases included). Prism 3.0.3 still declared `0.2.x` peers, so DSH 0.3 skipped the bundle and the plugin disappeared from the installed and market lists. Version 4.0.0 declares `engines.dsh: ^0.3.0-rc.2`, moves its DSH peers and dev dependencies to `0.3.0-rc.2`, and targets `react` / `react-dom` `^19.3.1`.
+- **Retired invariant companion removed:** DSH stopped loading `@deepseek-ai/dsh-invariants` and `<pkg>/invariant` entries in 0.2.0-rc.2; the empty companion and its export are gone, so the package installs cleanly on 0.3 hosts.
+- **Rebuilt bundle:** `lib/client.js` is rebuilt against the 0.3.0-rc.2 client packages. Saved themes, wallpapers, and the `dsh.ui-prism.settings.v1` storage key are unchanged.
 
 ## What’s new in v3.0.3
 
